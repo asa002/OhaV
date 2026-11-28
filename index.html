@@ -95,13 +95,19 @@ input[type=color]{width:100%;height:38px;border:1px solid #514361;border-radius:
 .ai-button:hover{background:var(--hover)}
 .notice{margin:0;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
 .notice.error{color:#ff91af}
-.gallery-bar{display:flex;align-items:end;gap:10px;flex-wrap:wrap}
-.gallery-bar .field{flex:1;min-width:160px}
+.gallery-summary{cursor:pointer;padding:10px 15px;font-size:14px;font-weight:800}
+.gallery-summary:focus-visible{outline:3px solid var(--violet);outline-offset:-3px;border-radius:var(--radius)}
+.gallery-count{margin-left:9px;color:var(--muted);font-size:12px;font-weight:400}
+.gallery-body{border-top:1px solid var(--line);padding:10px 13px 12px}
+.gallery-bar{display:flex;align-items:end;gap:8px;flex-wrap:wrap}
+.gallery-bar .field{flex:1;min-width:132px}
 .text-input{width:100%;padding:7px 9px;border:1px solid #514361;border-radius:8px;background:var(--field)}
-.gallery-grid{margin-top:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:12px}
+.gallery-grid{margin-top:9px;display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px;max-height:245px;overflow:auto}
+.gallery-grid:empty{display:none}
 .gallery-card{min-width:0;overflow:hidden;border:1px solid var(--line);border-radius:10px;background:var(--field)}
 .gallery-card img{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:#17131f}
-.gallery-caption{padding:9px 10px}
+.gallery-caption{padding:5px 7px}
+.gallery-caption button{padding:4px 7px}
 .gallery-caption strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
 .gallery-caption time{font-size:11px;color:var(--muted)}
 .post-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px}
@@ -150,7 +156,6 @@ input[type=color]{width:100%;height:38px;border:1px solid #514361;border-radius:
   <details class="menu" id="appMenu">
    <summary>メニュー</summary>
    <div class="menu-panel">
-    <button type="button" class="ghost" id="openGalleryMenu" aria-controls="galleryPanel" aria-expanded="false">ギャラリー</button>
     <label class="field">フォントを追加<input id="fontFile" type="file" accept=".ttf,.otf,.woff,.woff2"></label>
     <a class="post-link" href="https://fonts.google.com/?lang=ja">無料フォントを探す</a>
    </div>
@@ -286,15 +291,17 @@ input[type=color]{width:100%;height:38px;border:1px solid #514361;border-radius:
   </div>
  </aside>
  <div class="extras">
-  <section class="panel field-panel" id="galleryPanel" aria-labelledby="galleryHeading" hidden>
-   <div class="panel-head"><h2 id="galleryHeading">ギャラリー</h2><button type="button" class="ghost" id="closeGallery">閉じる</button></div>
+  <details class="panel" id="galleryPanel">
+   <summary class="gallery-summary" id="galleryHeading">ギャラリー<span class="gallery-count" id="galleryCount"></span></summary>
+   <div class="gallery-body">
    <div class="gallery-bar">
     <label class="field">作品名<input type="text" class="text-input" id="galleryName" placeholder="画像のファイル名を使用" maxlength="100"></label>
     <button type="button" class="ai-button" id="saveGallery">ギャラリーに保存</button>
    </div>
    <p class="notice post-notice" id="galleryStatus" role="status"></p>
    <div class="gallery-grid" id="galleryItems"></div>
-  </section>
+   </div>
+  </details>
   <section class="panel field-panel" aria-labelledby="postHeading">
    <div class="panel-head post-heading">
     <h2 id="postHeading">X（Twitter）投稿アシスト</h2>
@@ -1125,6 +1132,7 @@ async function galleryPreview(png) {
 async function showGallery() {
   try {
     const rows=await galleryRequest("readonly",store=>store.getAll());
+    element("galleryCount").textContent=rows.length+"件";
     const container=element("galleryItems");
     for(const url of galleryThumbs)URL.revokeObjectURL(url);
     galleryThumbs=[];
@@ -1334,14 +1342,6 @@ showRecentColors();
 refreshPostLink();
 showGallery();
 initializeBackgroundLibrary();
-function setGalleryVisible(visible) {
-  element("galleryPanel").hidden=!visible;
-  element("openGalleryMenu").setAttribute("aria-expanded",String(visible));
-  element("appMenu").open=false;
-  if(visible)element("galleryHeading").scrollIntoView({block:"start"});
-}
-element("openGalleryMenu").addEventListener("click",()=>setGalleryVisible(element("galleryPanel").hidden));
-element("closeGallery").addEventListener("click",()=>setGalleryVisible(false));
 loadInitialProject();
 </script>
 </body>
