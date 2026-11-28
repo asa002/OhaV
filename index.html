@@ -326,6 +326,8 @@ input[type=color]{width:100%;height:38px;border:1px solid #514361;border-radius:
     <button type="button" class="ai-button" id="connectX" hidden>Xアカウントを接続</button>
     <button type="button" class="ai-button" id="publishX" hidden>画像付きでXに投稿</button>
     <button type="button" class="ghost" id="disconnectX" hidden>接続解除</button>
+    <button type="button" class="ai-button" id="sharePost" hidden>画像と投稿文を共有</button>
+    <button type="button" class="ghost" id="shareImage" hidden>画像だけ共有</button>
     <button type="button" class="ghost" id="copyPost">投稿文をコピー</button>
     <button type="button" class="ghost" id="savePost">投稿用PNG</button>
     <a class="post-link" id="openPost" rel="noreferrer">Xの投稿画面を開く</a>
@@ -650,7 +652,7 @@ function roundBox(target,x,y,w,h,r) {
   target.closePath();
 }
 function refreshSaveButtons() {
-  for (const id of ["save","saveDesign","saveBase","saveGallery","savePost"]) element(id).disabled = busy || saving;
+  for (const id of ["save","saveDesign","saveBase","saveGallery","savePost","sharePost","shareImage"]) element(id).disabled = busy || saving;
   element("openPost").setAttribute("aria-disabled",String(busy || saving));
 }
 function load(source,name,file=null,onLoad=null,sampleId=null) {
@@ -1056,8 +1058,7 @@ const rightsXmp = `<x:xmpmeta xmlns:x="adobe:ns:meta/">
 <plus:DataMining rdf:resource="http://ns.useplus.org/ldf/vocab/DMI-PROHIBITED-AIMLTRAINING"/>
 <xmpRights:UsageTerms><rdf:Alt><rdf:li xml:lang="x-default">Use for AI or machine-learning training is not permitted.</rdf:li><rdf:li xml:lang="ja">AI学習への使用を許可しません。</rdf:li></rdf:Alt></xmpRights:UsageTerms>
 </rdf:Description></rdf:RDF></x:xmpmeta>`;
-async function addRights(png) {
-  const source=new Uint8Array(await png.arrayBuffer());
+function pngWithRights(source) {
   const data=utf8.encode("XML:com.adobe.xmp\0\0\0\0\0"+rightsXmp);
   const chunk=new Uint8Array(data.length+12), view=new DataView(chunk.buffer);
   view.setUint32(0,data.length);
@@ -1070,14 +1071,18 @@ async function addRights(png) {
     throw new Error("PNG has no IEND chunk");
   return new Blob([source.subarray(0,end),chunk,source.subarray(end)],{type:"image/png"});
 }
-function makePng(backgroundOnly,includeMark=element("rightsMark").checked) {
+function renderPngCanvas(backgroundOnly,includeMark) {
   const exportCanvas = document.createElement("canvas");
   exportCanvas.width = width;
   exportCanvas.height = height;
   render(exportCanvas.getContext("2d"),backgroundOnly,includeMark);
+  return exportCanvas;
+}
+function makePng(backgroundOnly,includeMark=element("rightsMark").checked) {
+  const exportCanvas=renderPngCanvas(backgroundOnly,includeMark);
   return new Promise((resolve,reject)=>{
     exportCanvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("PNG encoding failed")),"image/png");
-  }).then(addRights);
+  }).then(async png=>pngWithRights(new Uint8Array(await png.arrayBuffer())));
 }
 const persistedFields=[
   "cropZoom","cropX","cropY",
@@ -1240,6 +1245,36 @@ function makePostPng() {
 function postFilename() {
   return "おはよう"+titleSuffix()+"_"+safeName(imageName)+"_投稿用.png";
 }
+function savePostingDraft() {
+  const draft={project:captureProject(),galleryName:element("galleryName").value};
+  return galleryRequest("readwrite",store=>store.put(draft,"lastPost"),"drafts");
+}
+async function sharePost(includeText) {
+  if(busy || saving)return;
+  const status=element("postStatus");
+  try {
+    // Keep file creation synchronous so Safari receives share() within the click.
+    const canvas=renderPngCanvas(false,element("postMark").checked);
+    const encoded=canvas.toDataURL("image/png").split(",")[1];
+    const png=pngWithRights(Uint8Array.from(atob(encoded),byte=>byte.charCodeAt(0)));
+    const files=[new File([png],postFilename(),{type:"image/png"})];
+    const message=includeText ? postText() : "";
+    const data=message ? {files,text:message} : {files};
+    if(!navigator.canShare(data))throw new Error("Share unavailable");
+    status.textContent="共有先でXを選び、投稿画面で内容を確認してください。本文が入らない場合は「投稿文をコピー」を使えます。";
+    const sharing=navigator.share(data);
+    savePostingDraft().catch(()=>{});
+    await sharing;
+  }catch(error){
+    if(error.name==="AbortError")return;
+    if(includeText){
+      element("shareImage").hidden=false;
+      status.textContent="まとめて共有できませんでした。「投稿文をコピー」してから「画像だけ共有」を押してください。";
+    }else{
+      status.textContent="画像を共有できませんでした。「Xの投稿画面を開く」または「投稿用PNG」を使ってください。";
+    }
+  }
+}
 async function xSession() {
   if(!/^https?:$/.test(location.protocol))return;
   try{
@@ -1259,7 +1294,7 @@ async function xSession() {
 element("connectX").addEventListener("click",async ()=>{
   if(busy || saving)return;
   try {
-    await galleryRequest("readwrite",store=>store.put({project:captureProject(),galleryName:element("galleryName").value},"lastPost"),"drafts");
+    await savePostingDraft();
   }catch {
     element("postStatus").textContent="編集内容を保存できませんでした。PNGを保存してから再試行してください。";
     return;
@@ -1311,8 +1346,7 @@ async function preparePost(url,navigate=destination=>location.assign(destination
   saving=true;
   refreshSaveButtons();
   const data=makePostPng(), filename=postFilename();
-  const draft={project:captureProject(),galleryName:element("galleryName").value};
-  const backup=galleryRequest("readwrite",store=>store.put(draft,"lastPost"),"drafts").catch(()=>{});
+  const backup=savePostingDraft().catch(()=>{});
   try {
     let copied=false;
     try{
@@ -1360,6 +1394,13 @@ async function copyPostText() {
 element("saveGallery").addEventListener("click",saveToGallery);
 element("copyPost").addEventListener("click",copyPostText);
 element("savePost").addEventListener("click",savePostPng);
+if(typeof navigator.share==="function" && typeof navigator.canShare==="function" &&
+  navigator.canShare({files:[new File([""],"image.png",{type:"image/png"})]})){
+  element("sharePost").hidden=false;
+  element("postStatus").textContent="「画像と投稿文を共有」から、共有先でXを選べます。";
+}
+element("sharePost").addEventListener("click",()=>sharePost(true));
+element("shareImage").addEventListener("click",()=>sharePost(false));
 element("openPost").addEventListener("click",event=>{
   event.preventDefault();
   preparePost(event.currentTarget.href);
