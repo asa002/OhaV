@@ -225,18 +225,31 @@ input[type=color]{width:100%;height:38px;border:1px solid #514361;border-radius:
     <h2 id="titleHeading">おはようタイトル</h2>
     <label class="toggle"><input id="titleOn" type="checkbox" checked>表示</label>
    </div>
-   <label class="field">タイトルの種類<select id="titleKind"><option value="VStreamer">おはようVStreamer</option><option value="Vtuber">おはようVtuber</option></select></label>
+   <label class="field">タイトルの種類<select id="titleKind"><option value="VStreamer">おはようVStreamer</option><option value="Vtuber">おはようVtuber</option><option value="Vライバー">おはようVライバー</option><option value="custom">自由入力</option></select></label>
+   <div id="customTitleFields" hidden>
+    <label class="field">タイトル本文<textarea id="titleText" rows="3" wrap="off" placeholder="改行して段落を分けられます"></textarea></label>
+    <div class="field-grid">
+     <label class="field">全体のサイズ<input class="text-input" id="customTitleSize" type="number" min="1" max="400" value="100"></label>
+     <label class="field">選択範囲のサイズ<input class="text-input" id="titleRangeSize" type="number" min="1" max="400" value="100"></label>
+    </div>
+    <div class="range-actions">
+     <button type="button" class="ai-button" id="applyTitleRangeSize">選択範囲のサイズを適用</button>
+     <button type="button" class="ghost" id="clearTitleRangeSizes">範囲サイズをすべて解除</button>
+    </div>
+   </div>
    <div class="field-grid title-fields">
     <label class="field">フォント<select id="titleFont"></select></label>
-    <label class="field">おはよう<input id="titleColor" type="color" value="#67418b"></label>
-    <label class="field"><span id="suffixLabel">VStreamer</span><input id="streamerColor" type="color" value="#423776"></label>
+    <label class="field"><span id="titleColorLabel">おはよう</span><input id="titleColor" type="color" value="#67418b"></label>
+    <label class="field" id="suffixColorField"><span id="suffixLabel">VStreamer</span><input id="streamerColor" type="color" value="#423776"></label>
    </div>
-   <div class="format">
-    <label for="titleSize">おはよう</label>
-    <input id="titleSize" type="range" min="46" max="156" value="100">
-    <output for="titleSize" id="titleValue">100</output>
+   <div id="presetTitleSizes">
+    <div class="format">
+     <label for="titleSize">おはよう</label>
+     <input id="titleSize" type="range" min="46" max="156" value="100">
+     <output for="titleSize" id="titleValue">100</output>
+    </div>
+    <div class="format"><label for="suffixSize">下段サイズ</label><input id="suffixSize" type="range" min="40" max="160" value="94"><output id="suffixValue" for="suffixSize">94</output></div>
    </div>
-   <div class="format"><label for="suffixSize">下段サイズ</label><input id="suffixSize" type="range" min="40" max="160" value="94"><output id="suffixValue" for="suffixSize">94</output></div>
    <div class="ai-row">
     <label class="sr" for="titleMethod">タイトルのAI編集方法</label>
     <select id="titleMethod"><option value="font">無料フォントから選ぶ</option><option value="scene">画面からスタイルを作る</option></select>
@@ -250,7 +263,7 @@ input[type=color]{width:100%;height:38px;border:1px solid #514361;border-radius:
     <h2 id="commentHeading">コメント</h2>
    </div>
    <label class="sr" for="commentText">コメント本文</label>
-   <textarea id="commentText" placeholder="今日のひとことを入力…" rows="2"></textarea>
+   <textarea id="commentText" placeholder="今日のひとことを入力…" rows="2" wrap="off"></textarea>
    <div class="field-grid">
     <label class="field">フォント<select id="commentFont"></select></label>
     <label class="field">文字色<input id="commentColor" type="color" value="#392756"></label>
@@ -262,13 +275,13 @@ input[type=color]{width:100%;height:38px;border:1px solid #514361;border-radius:
      <button type="button" class="ghost" id="clearRanges">色分けを解除</button>
     </div>
    </div>
-   <p class="notice range-hint">コメント欄で文字を選択して色を付けます。</p>
+   <p class="notice range-hint">コメント欄で文字を選択して、色やサイズを変えられます。</p>
    <div class="range-bar">
-    <label class="field">範囲のサイズ<input class="text-input" id="rangeSize" type="number" min="12" max="120" value="48"></label>
-    <div class="range-actions"><button type="button" class="ai-button" id="applyRangeSize">選択範囲に適用</button><button type="button" class="ghost" id="clearRangeSizes">サイズを戻す</button></div>
+    <label class="field">選択範囲のサイズ<input class="text-input" id="rangeSize" type="number" min="1" max="400" value="48"></label>
+    <div class="range-actions"><button type="button" class="ai-button" id="applyRangeSize">選択範囲のサイズを適用</button><button type="button" class="ghost" id="clearRangeSizes">範囲サイズをすべて解除</button></div>
    </div>
    <div class="format">
-    <label for="commentSize">サイズ</label>
+    <label for="commentSize">全体のサイズ</label>
     <input id="commentSize" type="range" min="20" max="86" value="38">
     <output for="commentSize" id="commentValue">38</output>
    </div>
@@ -382,7 +395,11 @@ try {
 let commentBuffer = "";
 let commentColors = [];
 let commentSizes = [];
+let titleBuffer = "";
+let titleSizes = [];
 const titleSuffix=()=>element("titleKind").value || "VStreamer";
+const customTitle=()=>titleSuffix()==="custom";
+const titleUsesLatinFont=()=>titleSuffix()!=="Vライバー";
 const graphemes = typeof Intl.Segmenter === "function" ? new Intl.Segmenter("ja",{granularity:"grapheme"}) : null;
 const units = value => graphemes ? Array.from(graphemes.segment(value), item => item.segment) : Array.from(value);
 const clip = (value,min,max) => Math.max(min,Math.min(max,value));
@@ -500,21 +517,17 @@ function rememberColors(...colors) {
   try {localStorage.setItem(historyKey,JSON.stringify(recent));} catch {}
   showRecentColors();
 }
-function synchronizeCommentColors() {
-  const next=element("commentText").value;
-  if(next===commentBuffer)return;
+function shiftTextStyles(previous,next,...styles) {
+  if(next===previous)return styles;
   let start=0, suffix=0;
-  const shared=Math.min(next.length,commentBuffer.length);
-  while(start<shared && next[start]===commentBuffer[start])start++;
+  const shared=Math.min(next.length,previous.length);
+  while(start<shared && next[start]===previous[start])start++;
   while(suffix<shared-start &&
-    next[next.length-1-suffix]===commentBuffer[commentBuffer.length-1-suffix])suffix++;
-  const shift=values=>[
+    next[next.length-1-suffix]===previous[previous.length-1-suffix])suffix++;
+  return styles.map(values=>[
     ...values.slice(0,start),...Array(next.length-start-suffix).fill(null),
-    ...values.slice(commentBuffer.length-suffix)
-  ];
-  commentColors=shift(commentColors);
-  commentSizes=shift(commentSizes);
-  commentBuffer=next;
+    ...values.slice(previous.length-suffix)
+  ]);
 }
 function applyRangeColor() {
   const field=element("commentText");
@@ -594,20 +607,22 @@ const sceneMemoryKey="ohav.sceneStyles.v1";
 let sceneMemory={};
 try {sceneMemory=JSON.parse(localStorage.getItem(sceneMemoryKey)||"{}") || {};}catch{}
 function sceneKey(key,style) {
-  const length=units(element("commentText").value).length;
-  return [key,style,recommendedColor(key,style),upright()?"portrait":"wide",length<13?"short":length<39?"medium":"long"].join(":");
+  const freeTitle=key==="title" && customTitle();
+  const length=units(element(freeTitle ? "titleText" : "commentText").value).length;
+  return [freeTitle ? "title-custom" : key,style,recommendedColor(key,style),upright()?"portrait":"wide",length<13?"short":length<39?"medium":"long"].join(":");
 }
 function learnSceneStyle(key) {
   if(element(key+"Method").value!=="scene" || !effects[key])return;
   const context=sceneKey(key,effects[key]);
-  const saved={font:element(key+"Font").value,color:element(key+"Color").value,size:element(key+"Size").value};
-  if(key==="title"){saved.suffix=element("suffixSize").value;saved.suffixColor=element("streamerColor").value;}
+  const sizeField=key==="title" && customTitle() ? "customTitleSize" : key+"Size";
+  const saved={font:element(key+"Font").value,color:element(key+"Color").value,size:element(sizeField).value};
+  if(key==="title" && !customTitle()){saved.suffix=element("suffixSize").value;saved.suffixColor=element("streamerColor").value;}
   delete sceneMemory[context];
   sceneMemory=Object.fromEntries([...Object.entries(sceneMemory).slice(-47),[context,saved]]);
   try{localStorage.setItem(sceneMemoryKey,JSON.stringify(sceneMemory));}catch{}
 }
 function applyStyle(key) {
-  const text = element("commentText").value;
+  const text = element(key==="title" && customTitle() ? "titleText" : "commentText").value;
   const choice = element(key+"Mood").value;
   const style = choice==="auto" ? moodFor(text) : choice;
   const scene=element(key+"Method").value==="scene";
@@ -620,8 +635,8 @@ function applyStyle(key) {
   effects[key]=style;
   element(key+"Color").value = recommended;
   if(key==="title") {
-    element("streamerColor").value= style==="pop" ? "#3b286d" : "#393448";
-    rememberColors(element("titleColor").value,element("streamerColor").value);
+    if(!customTitle())element("streamerColor").value=style==="pop" ? "#3b286d" : "#393448";
+    rememberColors(element("titleColor").value,customTitle() ? null : element("streamerColor").value);
   } else {
     element("commentSize").value=String(clip(52-Math.floor(units(text).length/4),24,52));
     element("commentValue").value=element("commentSize").value;
@@ -631,9 +646,12 @@ function applyStyle(key) {
   if(learned){
     if(fonts[Number(learned.font)])element(key+"Font").value=learned.font;
     if(validColor(learned.color))element(key+"Color").value=learned.color;
-    element(key+"Size").value=learned.size;
-    element(key+"Value").value=element(key+"Size").value;
-    if(key==="title"){
+    if(key==="title" && customTitle())element("customTitleSize").value=learned.size;
+    else {
+      element(key+"Size").value=learned.size;
+      element(key+"Value").value=element(key+"Size").value;
+    }
+    if(key==="title" && !customTitle()){
       element("suffixSize").value=learned.suffix;
       element("suffixValue").value=element("suffixSize").value;
       if(validColor(learned.suffixColor))element("streamerColor").value=learned.suffixColor;
@@ -717,68 +735,42 @@ function initializeBackgroundLibrary() {
     element("backgroundChoices").append(card);
   }
 }
-function wrap(target,text,maximum,baseSize) {
-  const rows = [];
-  let paragraphStart=0;
-  for (const paragraph of text.split("\n")) {
-    let line="", start=paragraphStart, cursor=start, used=0, maxSize=baseSize;
-    for (const ch of units(paragraph)) {
-      const size=commentGlyphSize(cursor,baseSize);
-      target.font=fontOf("commentFont",size);
-      const advance=target.measureText(ch).width;
-      if (line && used+advance > maximum) {
-        rows.push({text:line.trimEnd(),start,step:maxSize*1.27});
-        line=ch;
-        start=cursor;
-        used=0;maxSize=baseSize;
-      } else line += ch;
-      used+=advance;maxSize=Math.max(maxSize,size);
-      cursor+=ch.length;
-    }
-    rows.push({text:line.trimEnd(),start,step:maxSize*1.27});
-    paragraphStart+=paragraph.length+1;
-  }
-  return rows;
-}
-function commentGlyphSize(index,baseSize) {
-  return commentSizes[index] ? baseSize*commentSizes[index]/Number(element("commentSize").value) : baseSize;
-}
 function titleLayout(target) {
   const size = Number(element("titleSize").value)*uiScale()*(upright()?1.35:1);
   const latinSize = Number(element("suffixSize").value)*uiScale()*(upright()?1.35:1);
   target.font = fontOf("titleFont",size);
   const first = target.measureText("おはよう").width;
-  target.font = fontOf("titleFont",latinSize,true);
+  target.font = fontOf("titleFont",latinSize,titleUsesLatinFont());
   const second = target.measureText(titleSuffix()).width;
   const fitted = Math.min(1,(upright()?.88:920/1280)*width/Math.max(1,first,second));
   const padding=7*uiScale();
   return {size:size*fitted,latin:latinSize*fitted,padding,
     w:Math.ceil(Math.max(first,second)*fitted+24*uiScale()),h:Math.ceil((size*1.12+latinSize*1.2)*fitted+18*uiScale())};
 }
-function commentLayout(target,text) {
-  const scale=uiScale()*(upright()?1.25:1);
-  let size = Math.max(2,Number(element("commentSize").value)*scale);
-  let lines, step;
-  const w = width*(upright()?.90:625/1280);
-  const inset=25*uiScale(), vertical=40*uiScale(), textWidth=w-2*inset;
-  const minimum=Math.max(1,16*scale);
-  do {
-    target.font = fontOf("commentFont",size);
-    lines = wrap(target,text,textWidth,size);
-    step = lines.reduce((sum,line)=>sum+line.step,0);
-    if (step+vertical <= height-22*uiScale() || size <= minimum) break;
-    size = Math.max(minimum,size-Math.max(.25,scale));
-  } while(true);
-  let maximum=0, used=0;
-  for(const line of lines){if(maximum && used+line.step>height-62*uiScale())break;used+=line.step;maximum++;}
-  if (lines.length > maximum) {
-    lines = lines.slice(0,maximum);
-    const last=lines[maximum-1];
-    let final = last.text;
-    while (final && target.measureText(final+"…").width > textWidth) final = units(final).slice(0,-1).join("");
-    lines[maximum-1] = {...last,text:final+"…"};
-  }
-  return {size,lines,w,inset,total:used,h:Math.max(84*uiScale(),Math.ceil(used+vertical))};
+function editableTextLayout(key,text) {
+  const title=key==="title";
+  const scale=uiScale()*(upright()?(title ? 1.35 : 1.25):1);
+  const settings=element(title ? "customTitleSize" : "commentSize");
+  const baseSize=clip(Number(settings.value)||Number(settings.defaultValue),1,400);
+  const sizes=title ? titleSizes : commentSizes;
+  const size=baseSize*scale;
+  const glyphSize=index=>(sizes[index] ?? baseSize)*scale;
+  const inset=(title ? 7 : 25)*uiScale();
+  let start=0, total=0;
+  const lines=text.split("\n").map(text=>{
+    let index=start, maxSize=size;
+    for(const glyph of units(text)){
+      maxSize=Math.max(maxSize,glyphSize(index));
+      index+=glyph.length;
+    }
+    const step=maxSize*1.27;
+    const line={text,start,step};
+    start+=text.length+1;
+    total+=step;
+    return line;
+  });
+  const padding=(title ? 18 : 40)*uiScale();
+  return {size,glyphSize,lines,inset,total,w:inset*2,h:Math.max(padding,Math.ceil(total+padding))};
 }
 function imageBounds() {
   const factor = element("fit").value === "contain" ? Math.min : Math.max;
@@ -800,11 +792,16 @@ function drawBackground(target) {
   target.imageSmoothingQuality = "high";
   target.drawImage(image,x,y,w,h);
 }
-function textRegion(key,layout) {
-  const position = locationFor[key];
+function textPosition(key,position,layout) {
   const margin=8*uiScale();
-  const x = clip(position.x,margin,width-layout.w-margin), y = clip(position.y,margin,height-layout.h-margin);
-  return {key,x,y,w:layout.w,h:layout.h};
+  const anchorSize=45*uiScale();
+  const freeText=key==="comment" || customTitle();
+  const keepWidth=freeText ? anchorSize : layout.w;
+  const keepHeight=freeText ? anchorSize : layout.h;
+  return {x:clip(position.x,margin,width-keepWidth-margin),y:clip(position.y,margin,height-keepHeight-margin)};
+}
+function textRegion(key,layout) {
+  return {key,...textPosition(key,locationFor[key],layout),w:layout.w,h:layout.h};
 }
 function drawTitle(target) {
   const layout = titleLayout(target);
@@ -814,11 +811,11 @@ function drawTitle(target) {
   target.strokeStyle = "#fff9f5";
   const pop = effects.title==="pop";
   target.lineWidth = Math.max(1,4*uiScale(),layout.size*(pop ? .13 : .095));
-  for (const [label,size,offset,latin] of [
+  for (const [label,size,offset,suffix] of [
     ["おはよう",layout.size,0,false],[titleSuffix(),layout.latin,layout.size*1.12,true]
   ]) {
-    target.font = fontOf("titleFont",size,latin);
-    target.fillStyle = element(latin ? "streamerColor" : "titleColor").value;
+    target.font = fontOf("titleFont",size,suffix && titleUsesLatinFont());
+    target.fillStyle = element(suffix ? "streamerColor" : "titleColor").value;
     if (pop) {
       target.strokeStyle = "#3e2857";
       target.strokeText(label,box.x+layout.padding+3*uiScale(),box.y+offset+4*uiScale());
@@ -829,13 +826,13 @@ function drawTitle(target) {
   }
   return box;
 }
-function drawComment(target,text) {
-  const layout = commentLayout(target,text);
-  const box = textRegion("comment",layout);
+function drawEditableText(target,key,text) {
+  const layout = editableTextLayout(key,text);
+  const box = textRegion(key,layout);
   target.textBaseline = "top";
-  target.font = fontOf("commentFont",layout.size);
-  const baseColor = element("commentColor").value;
-  target.lineWidth = Math.max(.5,2*uiScale(),layout.size*(effects.comment==="pop" ? .12 : .09));
+  const baseColor = element(key+"Color").value;
+  const colors=key==="comment" ? commentColors : [];
+  const pop=key==="title" && effects.title==="pop";
   target.strokeStyle = "#fff9f5";
   target.lineJoin = "round";
   let rowY = box.y + (box.h-layout.total)/2;
@@ -843,17 +840,22 @@ function drawComment(target,text) {
     let run="", runColor=null, runSize=0, offset=0, x=box.x+layout.inset;
     const writeRun=()=>{
       if(!run)return;
-      target.font=fontOf("commentFont",runSize);
+      target.font=fontOf(key+"Font",runSize);
       target.fillStyle=runColor;
       target.lineWidth=Math.max(.5,runSize*.09);
       const y=rowY+line.step/1.27-runSize;
+      if(pop){
+        target.strokeStyle="#3e2857";
+        target.strokeText(run,x+3*uiScale(),y+4*uiScale());
+        target.strokeStyle="#fff9f5";
+      }
       target.strokeText(run,x,y);
       target.fillText(run,x,y);
       x+=target.measureText(run).width;
     };
     for (const ch of units(line.text)) {
-      const color=commentColors[line.start+offset] || baseColor;
-      const size=commentGlyphSize(line.start+offset,layout.size);
+      const color=colors[line.start+offset] || baseColor;
+      const size=layout.glyphSize(line.start+offset);
       if(color!==runColor || size!==runSize){
         writeRun();
         run="";
@@ -864,6 +866,7 @@ function drawComment(target,text) {
       offset+=ch.length;
     }
     writeRun();
+    box.w=Math.max(box.w,x-box.x+layout.inset);
     rowY += line.step;
   }
   return box;
@@ -885,15 +888,23 @@ function render(target,backgroundOnly=false,includeMark=element("rightsMark").ch
   target.clearRect(0,0,width,height);
   drawBackground(target);
   if (backgroundOnly) return areas;
-  if (element("titleOn").checked) areas.title = drawTitle(target);
+  if(element("titleOn").checked){
+    const text=element("titleText").value;
+    if(!customTitle())areas.title=drawTitle(target);
+    else if(text.trim())areas.title=drawEditableText(target,"title",text);
+  }
   const text = element("commentText").value;
-  if (text.trim()) areas.comment = drawComment(target,text);
+  if (text.trim()) areas.comment = drawEditableText(target,"comment",text);
   if (includeMark) drawRightsMark(target);
   return areas;
 }
 function paint() {
   element("cropZoomValue").value=element("cropZoom").value+"%";
   element("suffixLabel").textContent=titleSuffix();
+  element("customTitleFields").hidden=!customTitle();
+  element("presetTitleSizes").hidden=customTitle();
+  element("suffixColorField").hidden=customTitle();
+  element("titleColorLabel").textContent=customTitle() ? "文字色" : "おはよう";
   regions = render(ctx);
   const box = selected==="title" ? regions.title : null;
   if (!box) return;
@@ -916,9 +927,7 @@ function hit(point) {
   }) || null;
 }
 function place(key,x,y) {
-  const box = regions[key];
-  const margin=8*uiScale();
-  locationFor[key] = {x:clip(x,margin,width-box.w-margin),y:clip(y,margin,height-box.h-margin)};
+  locationFor[key] = textPosition(key,{x,y},regions[key]);
   paint();
 }
 canvas.addEventListener("pointerdown", event => {
@@ -967,9 +976,18 @@ canvas.addEventListener("keydown", event => {
   place(selected,box.x+delta[0]*step,box.y+delta[1]*step);
 });
 canvas.addEventListener("blur",() => { if (!drag) { selected=null; paint(); } });
-for (const id of ["fit","titleOn","titleKind","titleFont","titleColor","streamerColor","titleSize","suffixSize","commentText","commentFont","commentColor","commentSize","rightsMark"]) {
+for (const id of ["fit","titleOn","titleKind","titleFont","titleColor","streamerColor","titleSize","suffixSize","titleText","customTitleSize","commentText","commentFont","commentColor","commentSize","rightsMark"]) {
   element(id).addEventListener("input",() => {
-    if(id==="commentText")synchronizeCommentColors();
+    if(id==="commentText"){
+      const next=element(id).value;
+      [commentColors,commentSizes]=shiftTextStyles(commentBuffer,next,commentColors,commentSizes);
+      commentBuffer=next;
+    }
+    if(id==="titleText"){
+      const next=element(id).value;
+      [titleSizes]=shiftTextStyles(titleBuffer,next,titleSizes);
+      titleBuffer=next;
+    }
     element("titleValue").value = element("titleSize").value;
     element("commentValue").value = element("commentSize").value;
     element("suffixValue").value = element("suffixSize").value;
@@ -981,22 +999,32 @@ for(const id of colorFields) {
   if(id!=="commentAccent") element(id).addEventListener("change",()=>rememberColors(element(id).value));
 }
 for(const [key,ids] of [
-  ["title",["titleFont","titleColor","streamerColor","titleSize","suffixSize"]],
+  ["title",["titleFont","titleColor","streamerColor","titleSize","suffixSize","customTitleSize"]],
   ["comment",["commentFont","commentColor","commentSize"]]
 ])for(const id of ids)element(id).addEventListener("change",()=>learnSceneStyle(key));
 element("applyRange").addEventListener("click",applyRangeColor);
-element("applyRangeSize").addEventListener("click",()=>{
-  const input=element("commentText");
-  const size=element("rangeSize").valueAsNumber;
-  if(input.selectionStart===input.selectionEnd || !Number.isInteger(size) || size<12 || size>120){
-    message("コメントの文字を選択し、12〜120のサイズを指定してください。",true);
+function applyRangeSize(field,sizeField,sizes) {
+  const input=element(field);
+  const setting=element(sizeField);
+  const size=setting.valueAsNumber;
+  if(input.selectionStart===input.selectionEnd){
+    message("サイズを変えたい文字を入力欄で選択してください。",true);
+    input.focus();
     return;
   }
-  commentSizes.fill(size,input.selectionStart,input.selectionEnd);
+  if(!Number.isInteger(size) || !setting.validity.valid){
+    message("1〜400の整数でサイズを指定してください。",true);
+    setting.focus();
+    return;
+  }
+  sizes.fill(size,input.selectionStart,input.selectionEnd);
   paint();
   message("選択範囲のサイズを変更しました");
-});
+}
+element("applyRangeSize").addEventListener("click",()=>applyRangeSize("commentText","rangeSize",commentSizes));
 element("clearRangeSizes").addEventListener("click",()=>{commentSizes.fill(null);paint();});
+element("applyTitleRangeSize").addEventListener("click",()=>applyRangeSize("titleText","titleRangeSize",titleSizes));
+element("clearTitleRangeSizes").addEventListener("click",()=>{titleSizes.fill(null);paint();});
 element("clearRanges").addEventListener("click",()=>{
   commentColors.fill(null);
   paint();
@@ -1086,7 +1114,7 @@ function makePng(backgroundOnly,includeMark=element("rightsMark").checked) {
 }
 const persistedFields=[
   "cropZoom","cropX","cropY",
-  "fit","titleOn","titleKind","titleFont","titleColor","streamerColor","titleSize","suffixSize","titleMood","titleMethod",
+  "fit","titleOn","titleKind","titleFont","titleColor","streamerColor","titleSize","suffixSize","titleText","customTitleSize","titleRangeSize","titleMood","titleMethod",
   "commentText","commentFont","commentColor","commentAccent","commentSize","commentMood","commentMethod","rangeSize",
   "rightsMark","postMark","postMessage","postTags"
 ];
@@ -1128,7 +1156,8 @@ function captureProject() {
   }
   return {
     values,positions:{title:{...locationFor.title},comment:{...locationFor.comment}},effects:{...effects},
-    commentColors:commentColors.slice(),commentSizes:commentSizes.slice(),imageFile,imageName,sampleId:imageSampleId,dimensions:[width,height,element("sizePreset").value]
+    commentColors:commentColors.slice(),commentSizes:commentSizes.slice(),titleSizes:titleSizes.slice(),
+    imageFile,imageName,sampleId:imageSampleId,dimensions:[width,height,element("sizePreset").value]
   };
 }
 function restoreProject(record,postingDraft=false) {
@@ -1140,6 +1169,9 @@ function restoreProject(record,postingDraft=false) {
     setSize(...(project.dimensions || [...sizePresets.landscape,"landscape"]));
     if(!Object.hasOwn(project.values,"postMark"))element("postMark").checked=true;
     if(!Object.hasOwn(project.values,"titleKind"))element("titleKind").value="VStreamer";
+    for(const id of ["titleText","customTitleSize","titleRangeSize"]){
+      if(!Object.hasOwn(project.values,id))element(id).value=element(id).defaultValue;
+    }
     if(!Object.hasOwn(project.values,"suffixSize"))element("suffixSize").value=String(Math.round(Number(project.values.titleSize||100)*.94));
     for(const [id,value] of Object.entries(project.values)){
       const input=element(id);
@@ -1156,6 +1188,8 @@ function restoreProject(record,postingDraft=false) {
     commentBuffer=element("commentText").value;
     commentColors=project.commentColors.slice();
     commentSizes=project.commentSizes?.slice() || Array(commentBuffer.length).fill(null);
+    titleBuffer=element("titleText").value;
+    titleSizes=project.titleSizes?.slice() || Array(titleBuffer.length).fill(null);
     element("suffixValue").value=element("suffixSize").value;
     element("galleryName").value=postingDraft ? record.galleryName : record.name;
     refreshPostLink();
@@ -1243,7 +1277,7 @@ function makePostPng() {
   return makePng(false,element("postMark").checked);
 }
 function postFilename() {
-  return "おはよう"+titleSuffix()+"_"+safeName(imageName)+"_投稿用.png";
+  return imageFilenamePrefix()+"_投稿用.png";
 }
 function savePostingDraft() {
   const draft={project:captureProject(),galleryName:element("galleryName").value};
@@ -1444,6 +1478,10 @@ function download(blob,name) {
 function safeName(name) {
   return name.replace(/\.[^.]+$/,"").replace(/[<>:"/\\|?*]/g,"_").trim() || "サムネイル";
 }
+function imageFilenamePrefix() {
+  const title=customTitle() ? "自由タイトル" : "おはよう"+titleSuffix();
+  return title+"_"+safeName(imageName);
+}
 async function save(kind) {
   if (busy || saving) return;
   saving=true;
@@ -1455,7 +1493,7 @@ async function save(kind) {
       if(element("commentText").value.trim())colors.push(element("commentColor").value,...new Set(commentColors.filter(Boolean)));
       rememberColors(...colors);
     }
-    const prefix=`おはよう${titleSuffix()}_${safeName(imageName)}`;
+    const prefix=imageFilenamePrefix();
     if (kind==="both") {
       const [design,base]=await Promise.all([makePng(false),makePng(true)]);
       const zip=await makeZip([{name:prefix+"_完成版.png",blob:design},{name:prefix+"_背景のみ.png",blob:base}]);
